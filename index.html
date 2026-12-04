@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>한신청구아파트 실시간 대중교통</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { font-family: sans-serif; background-color: #f3f4f6; }
+  </style>
+</head>
+<body class="text-gray-800 antialiased pb-14">
+
+  <header class="bg-blue-600 text-white shadow-md sticky top-0 z-20">
+    <div class="max-w-lg mx-auto px-4 py-3.5 flex items-center justify-between">
+      <div class="flex items-center gap-2">
+        <span class="text-xl">🚇</span>
+        <h1 id="headerTitle" class="text-lg font-bold">한신청구아파트 대중교통</h1>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button type="button" id="btnRefresh" class="text-xs bg-blue-500 hover:bg-blue-700 px-2.5 py-1.5 rounded-lg font-semibold">
+          🔄 새로고침
+        </button>
+        <button type="button" id="btnOpenSettings" class="text-xs bg-blue-700 hover:bg-blue-800 px-2.5 py-1.5 rounded-lg font-semibold">
+          ⚙️ 설정
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-lg mx-auto px-4 pt-4 space-y-4">
+
+    <div class="grid grid-cols-2 gap-2 bg-gray-200/80 p-1 rounded-2xl">
+      <button type="button" id="tabHome"
+        class="py-2.5 rounded-xl text-xs font-bold bg-white text-blue-700 shadow-sm transition">
+        🏠 집
+      </button>
+      <button type="button" id="tabGps"
+        class="py-2.5 rounded-xl text-xs font-bold text-gray-600 hover:text-gray-900 transition">
+        📍 현위치
+      </button>
+    </div>
+
+    <div class="bg-white rounded-2xl p-4 shadow-sm border border-gray-100 space-y-2.5">
+      <div class="flex items-center justify-between">
+        <span class="text-xs font-bold text-gray-800">🧭 목적지 대중교통 길찾기</span>
+        <span id="routeOriginBadge" class="text-[11px] font-semibold text-blue-600">출발: 한신청구아파트</span>
+      </div>
+      <input id="destInput" type="text" placeholder="목적지 입력 (예: 여의도역, 서울역, 강남역)"
+        class="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs text-gray-900 focus:outline-none focus:border-blue-500" />
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" id="btnNaverRoute"
+          class="py-2.5 px-3 rounded-xl text-xs font-bold bg-[#03C75A] hover:bg-[#02b350] text-white transition">
+          네이버 지도 길찾기
+        </button>
+        <button type="button" id="btnKakaoRoute"
+          class="py-2.5 px-3 rounded-xl text-xs font-bold bg-[#FEE500] hover:bg-[#f5dc00] text-gray-900 transition">
+          카카오맵 길찾기
+        </button>
+      </div>
+    </div>
+
+    <div id="homeModeArea" class="space-y-4">
+      <section class="space-y-2.5">
+        <h2 class="text-sm font-bold text-gray-800 px-1">
+          🚇 <span id="subwaySectionTitle">신목동역 실시간 열차</span>
+        </h2>
+        <div id="subwayList" class="space-y-2.5"></div>
+      </section>
+
+      <section class="space-y-2">
+        <div id="busList1" class="space-y-2.5"></div>
+      </section>
+
+      <section class="space-y-2">
+        <div id="busList2" class="space-y-2.5"></div>
+      </section>
+
+      <section class="space-y-2">
+        <div id="busList3" class="space-y-2.5"></div>
+      </section>
+    </div>
+
+    <div id="gpsModeArea" class="hidden space-y-4">
+      <div id="gpsResultArea" class="space-y-4"></div>
+    </div>
+
+  </main>
+
+  <div id="settingsModal" class="fixed inset-0 bg-black/50 hidden items-center justify-center z-50 px-4">
+    <div class="bg-white rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+      <h3 class="text-base font-bold text-gray-900">⚙️ 고정 위치 및 정류장 설정</h3>
+      
+      <div class="space-y-3 border-b border-gray-100 pb-4">
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">기준 위치 이름</label>
+          <input id="locationTitleInput" type="text" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">지하철역 이름 ('역' 글자 제외)</label>
+          <input id="stationInput" type="text" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-sm" />
+        </div>
+        <div class="grid grid-cols-3 gap-2">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">정류장 1</label>
+            <input id="arsId1Input" type="text" class="w-full border border-gray-300 rounded-xl px-2.5 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">정류장 2</label>
+            <input id="arsId2Input" type="text" class="w-full border border-gray-300 rounded-xl px-2.5 py-2 text-xs" />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">정류장 3</label>
+            <input id="arsId3Input" type="text" class="w-full border border-gray-300 rounded-xl px-2.5 py-2 text-xs" />
+          </div>
+        </div>
+
+        <div class="bg-gray-50 p-3 rounded-xl space-y-2">
+          <div class="text-xs font-bold text-gray-600">정류장 5자리 번호 직접 검색</div>
+          <div class="flex gap-1.5">
+            <input id="sttnSearchInput" type="text" placeholder="예: 월촌중학교" class="flex-1 border border-gray-300 rounded-lg px-2.5 py-1.5 text-xs bg-white" />
+            <button type="button" id="btnSearchSttn" class="bg-gray-800 text-white px-3 py-1.5 rounded-lg text-xs font-semibold shrink-0">검색</button>
+          </div>
+          <div id="sttnSearchResults" class="text-xs text-gray-600 space-y-1.5 max-h-36 overflow-y-auto"></div>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">지하철 인증키</label>
+          <input id="subwayKeyInput" type="text" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs" />
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-gray-600 mb-1">버스 인증키 (64자리)</label>
+          <input id="busKeyInput" type="text" class="w-full border border-gray-300 rounded-xl px-3 py-2 text-xs" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" id="btnCloseSettings" class="px-4 py-2 text-xs font-semibold text-gray-600 bg-gray-100 rounded-xl">닫기</button>
+        <button type="button" id="btnSaveSettings" class="px-4 py-2 text-xs font-semibold text-white bg-blue-600 rounded-xl">저장 및 조회</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    var DEFAULT_SUBWAY_KEY = "5248614b526e657838375a6e696a66";
+    var DEFAULT_BUS_KEY = "ce878bb79864c2e161f7dac792b0e587ed6476de23cd6f44e600b77ca514f8be";
+    var HOME_FALLBACK_COORDS = { name: "한신청구아파트", lat: 37.5355, lon: 126.8795 };
+
+    var NEARBY_SUBWAYS = [
+      { name: "신목동", lat: 37.5442, lon: 126.8830 },
+      { name: "오목교(목동운동장앞)", lat: 37.5244, lon: 126.8751 },
+      { name: "선유도", lat: 37.5380, lon: 126.8933 },
+      { name: "당산", lat: 37.5344, lon: 126.9023 },
+      { name: "목동", lat: 37.5260, lon: 126.8643 },
+      { name: "양천구청", lat: 37.5124, lon: 126.8658 },
+      { name: "영등포구청", lat: 37.5249, lon: 126.8959 },
+      { name: "여의도", lat: 37.5216, lon: 126.9242 }
+    ];
+
+    var CONFIG = {
+      locationTitle: localStorage.getItem("hc_title") || "한신청구아파트",
+      stationName: localStorage.getItem("hc_station") || "신목동",
+      arsId1: localStorage.getItem("hc_ars1") || "",
+      arsId2: localStorage.getItem("hc_ars2") || "",
+      arsId3: localStorage.getItem("hc_ars3") || "",
+      subwayKey: localStorage.getItem("hc_subKey") || DEFAULT_SUBWAY_KEY,
+      busKey: localStorage.getItem("hc_busKey") || DEFAULT_BUS_KEY
+    };
+
+    var allItems = [];
+    var timer = null;
+    var busStopOpenState = {};
+    var currentMode = "home";
+    var lastGpsCoords = null;
+
+    function isLessOrEqual(a, b) {
+      return Math.max(a, b) === b;
+    }
+
+    function isGreater(a, b) {
+      return Math.max(a, b) === a && a !== b;
+    }
+
+    function stripYeok(name) {
+      if (!name) return "신목동";
+      var s = name.trim();
+      if (isGreater(s.length, 1) && s.charAt(s.length - 1) === "역") {
+        return s.substring(0, s.length - 1);
+      }
+      return s;
+    }
+
+    function formatSec(sec) {
+      if (isLessOrEqual(sec, 40)) return "곧 도착";
+      var m = Math.floor(sec / 60);
+      var s = sec % 60;
+      var sText = isLessOrEqual(s, 9) ? ("0" + s) : String(s);
+      return m + "분 " + sText + "초";
+    }
+
+    function showNotice(container, text) {
+      if (!container) return;
+      container.innerHTML = "";
+      var box = document.createElement("div");
+      box.className = "bg-white rounded-2xl p-4 text-xs text-gray-500 text-center border border-gray-100";
+      box.textContent = text;
+      container.appendChild(box);
+    }
+
+    function showError(container, text) {
+      if (!container) return;
+      container.innerHTML = "";
+      var box = document.createElement("div");
+      box.className = "bg-red-50 rounded-2xl p-4 text-xs text-red-700 font-medium border border-red-200 break-all";
+      box.textContent = text;
+      container.appendChild(box);
+    }
+
+    function formatTrainCountdown(item) {
+      if (isGreater(item.seconds, 0)) {
+        return formatSec(item.seconds);
+      }
+      return item.msg || "정보 없음";
+    }
+
+    function pickDirectionKey(item) {
+      var updn = (item.updnLine || "").trim();
+      var lineNm = (item.trainLineNm || "").trim();
+      if (updn.indexOf("상행") !== -1 || updn.indexOf("내선") !== -1) {
+        return "UP:" + (lineNm || "상행");
+      }
+      if (updn.indexOf("하행") !== -1 || updn.indexOf("외선") !== -1) {
+        return "DOWN:" + (lineNm || "하행");
+      }
+      return lineNm || updn || "기타";
+    }
+
+    function createSubway2ColCard(group, prefix, groupIdx) {
+      var card = document.createElement("div");
+      card.className = "bg-white rounded-2xl p-3 shadow-sm border border-gray-100 space-y-2.5";
+
+      var header = document.createElement("div");
+      header.className = "flex items-center gap-2";
+
+      var badge = document.createElement("span");
+      badge.className = group.color + " text-white text-xs font-bold px-2 py-0.5 rounded-md shrink-0";
+      badge.textContent = group.lineBadge;
+
+      var stationLabel = document.createElement("span");
+      stationLabel.className = "text-xs font-bold text-gray-700 truncate";
+      stationLabel.textContent = group.stationTitle;
+
+      header.appendChild(badge);
+      header.appendChild(stationLabel);
+      card.appendChild(header);
+
+      var grid = document.createElement("div");
+      grid.className = "grid grid-cols-2 gap-2";
+
+      group.lanes.slice(0, 2).forEach(function(lane, laneIdx) {
+        var box = document.createElement("div");
+        box.className = "bg-gray-50 border border-gray-200/80 rounded-xl p-2.5 flex flex-col justify-between min-w-0";
+
+        var dirTitle = document.createElement("div");
+        dirTitle.className = "text-xs font-bold text-gray-800 truncate pb-1.5 mb-1.5 border-b border-gray-200";
+        dirTitle.textContent = lane.label;
+        box.appendChild(dirTitle);
+
+        var trainsWrap = document.createElement("div");
+        trainsWrap.className = "space-y-2";
+
+        [0, 1].forEach(function(slotIdx) {
+          var tr = lane.trains[slotIdx];
+          var row = document.createElement("div");
+          if (slotIdx === 1) {
+            row.className = "pt-1.5 border-t border-dashed border-gray-200";
+          }
+
+          if (!tr) {
+            var emptyEl = document.createElement("div");
+            emptyEl.className = "text-[11px] text-gray-400";
+            emptyEl.textContent = slotIdx === 0 ? "열차 정보 없음" : "다음 열차 없음";
+            row.appendChild(emptyEl);
+            trainsWrap.appendChild(row);
+            return;
+          }
+
+          var itemId = prefix + "-g" + groupIdx + "-l" + laneIdx + "-t" + slotIdx;
+          var itemObj = {
+            id: itemId,
+            seconds: tr.seconds,
+            msg: tr.msg
+          };
+          allItems.push(itemObj);
+
+          var topLine = document.createElement("div");
+          topLine.className = "flex items-baseline justify-between gap-1";
+
+          var tagEl = document.createElement("span");
+          tagEl.className = "text-[10px] font-bold px-1.5 py-0.5 rounded shrink-0 " +
+            (slotIdx === 0 ? "bg-blue-100 text-blue-700" : "bg-gray-200 text-gray-600");
+          tagEl.textContent = slotIdx === 0 ? "이번" : "다음";
+
+          var timeEl = document.createElement("span");
+          timeEl.id = "time-" + itemId;
+          var isUrgent = isGreater(tr.seconds, 0) && isLessOrEqual(tr.seconds, 90);
+          timeEl.className = "text-xs font-extrabold truncate " +
+            (isUrgent ? "text-red-600" : (slotIdx === 0 ? "text-blue-600" : "text-gray-700"));
+          timeEl.textContent = formatTrainCountdown(itemObj);
+
+          topLine.appendChild(tagEl);
+          topLine.appendChild(timeEl);
+
+          var locEl = document.createElement("div");
+          locEl.className = "text-[11px] text-gray-500 truncate mt-0.5";
+          locEl.textContent = tr.sub;
+
+          row.appendChild(topLine);
+          row.appendChild(locEl);
+          trainsWrap.appendChild(row);
+        });
+
+        box.appendChild(trainsWrap);
+        grid.appendChild(box);
+      });
+
+      card.appendChild(grid);
+      return card;
+    }
+
+    function createBusTwoArrivalCard(bus, itemIdPrefix) {
+      var card = document.createElement("div");
+      card.className = "bg-white rounded-2xl p-3.5 shadow-sm border border-gray-100 space-y-2";
+
+      var topRow = document.createElement("div");
+      topRow.className = "flex items-center justify-between gap-2";
+
+      var left = document.createElement("div");
+      left.className = "flex items-center gap-2.5 min-w-0";
+
+      var badge = document.createElement("span");
+      badge.className = bus.color + " text-white text-xs font-bold px-2.5 py-1 rounded-lg shrink-0";
+      badge.textContent = bus.badge;
+
+      var titleWrap = document.createElement("div");
+      titleWrap.className = "min-w-0";
+
+      var title = document.createElement("div");
+      title.className = "text-sm font-bold text-gray-900 truncate";
+      title.textContent = bus.title;
+
+      titleWrap.appendChild(title);
+      left.appendChild(badge);
+      left.appendChild(titleWrap);
+
+      topRow.appendChild(left);
+      card.appendChild(topRow);
+
+      var arrivalsBox = document.createElement("div");
+      arrivalsBox.className = "bg-gray-50 rounded-xl px-3 py-2 space-y-1.5 border border-gray-200/70";
+
+      var firstId = itemIdPrefix + "-1";
+      var firstObj = {
+        id: firstId,
+        seconds: bus.sec1,
+        msg: bus.msg1
+      };
+      allItems.push(firstObj);
+
+      var row1 = document.createElement("div");
+      row1.className = "flex items-center justify-between gap-2 text-xs";
+
+      var lbl1 = document.createElement("span");
+      lbl1.className = "font-bold text-blue-700 shrink-0";
+      lbl1.textContent = "이번";
+
+      var val1 = document.createElement("span");
+      val1.id = "time-" + firstId;
+      var urgent1 = isGreater(bus.sec1, 0) && isLessOrEqual(bus.sec1, 90);
+      val1.className = "font-extrabold text-right truncate " + (urgent1 ? "text-red-600" : "text-blue-600");
+      val1.textContent = isGreater(bus.sec1, 0) ? formatSec(bus.sec1) : bus.msg1;
+
+      var sub1 = document.createElement("span");
+      sub1.className = "text-[11px] text-gray-500 truncate max-w-[45%] text-right";
+      sub1.textContent = bus.msg1;
+
+      var right1 = document.createElement("div");
+      right1.className = "flex items-center gap-1.5 min-w-0";
+      right1.appendChild(val1);
+      right1.appendChild(sub1);
+
+      row1.appendChild(lbl1);
+      row1.appendChild(right1);
+      arrivalsBox.appendChild(row1);
+
+      var hasSecond = Boolean(bus.msg2 && bus.msg2 !== "정보 없음") || isGreater(bus.sec2, 0);
+      if (hasSecond) {
+        var secondId = itemIdPrefix + "-2";
+        var secondObj = {
+          id: secondId,
+          seconds: bus.sec2,
+          msg: bus.msg2
+        };
+        allItems.push(secondObj);
+
+        var row2 = document.createElement("div");
+        row2.className = "flex items-center justify-between gap-2 text-xs pt-1.5 border-t border-dashed border-gray-200";
+
+        var lbl2 = document.createElement("span");
+        lbl2.className = "font-bold text-gray-600 shrink-0";
+        lbl2.textContent = "다음";
+
+        var val2 = document.createElement("span");
+        val2.id = "time-" + secondId;
+        var urgent2 = isGreater(bus.sec2, 0) && isLessOrEqual(bus.sec2, 90);
+        val2.className = "font-bold text-right truncate " + (urgent2 ? "text-red-600" : "text-gray-700");
+        val2.textContent = isGreater(bus.sec2, 0) ? formatSec(bus.sec2) : bus.msg2;
+
+        var sub2 = document.createElement("span");
+        sub2.className = "text-[11px] text-gray-400 truncate max-w-[45%] text-right";
+        sub2.textContent = bus.msg2;
+
+        var right2 = document.createElement("div");
+        right2.className = "flex items-center gap-1.5 min-w-0";
+        right2.appendChild(val2);
+        right2.appendChild(sub2);
+
+        row2.appendChild(lbl2);
+        row2.appendChild(right2);
+        arrivalsBox.appendChild(row2);
+      }
+
+      card.appendChild(arrivalsBox);
+      return card;
+    }
+
+    function renderCollapsibleBusStop(container, stopLabel, list, prefix, defaultOpen) {
+      if (!container) return;
+      container.innerHTML = "";
+
+      var stateKey = prefix + "::" + stopLabel;
+      if (typeof busStopOpenState[stateKey] !== "boolean") {
+        busStopOpenState[stateKey] = Boolean(defaultOpen);
+      }
+
+      var headerBtn = document.createElement("button");
+      headerBtn.type = "button";
+      headerBtn.className = "w-full bg-white hover:bg-blue-50/60 active:bg-blue-50 rounded-2xl px-4 py-3 shadow-sm border border-gray-200 flex items-center justify-between gap-2 text-left transition";
+
+      var leftInfo = document.createElement("div");
+      leftInfo.className = "min-w-0";
+
+      var stopTitle = document.createElement("div");
+      stopTitle.className = "text-sm font-bold text-gray-900 truncate";
+      stopTitle.textContent = stopLabel;
+
+      var stopMeta = document.createElement("div");
+      stopMeta.className = "text-xs text-gray-500 mt-0.5";
+      stopMeta.textContent = "노선 " + list.length + "개 · 누르면 도착시간 " + (busStopOpenState[stateKey] ? "접기" : "보기");
+
+      leftInfo.appendChild(stopTitle);
+      leftInfo.appendChild(stopMeta);
+
+      var arrowEl = document.createElement("span");
+      arrowEl.className = "text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 " +
+        (busStopOpenState[stateKey] ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700");
+      arrowEl.textContent = busStopOpenState[stateKey] ? "▲ 접기" : "▼ 보기";
+
+      headerBtn.appendChild(leftInfo);
+      headerBtn.appendChild(arrowEl);
+
+      var listBox = document.createElement("div");
+      listBox.className = "space-y-2 mt-2" + (busStopOpenState[stateKey] ? "" : " hidden");
+
+      list.forEach(function(bus, idx) {
+        listBox.appendChild(createBusTwoArrivalCard(bus, prefix + "-r" + idx));
+      });
+
+      headerBtn.addEventListener("click", function() {
+        var nextOpen = !busStopOpenState[stateKey];
+        busStopOpenState[stateKey] = nextOpen;
+        listBox.classList.toggle("hidden", !nextOpen);
+        arrowEl.textContent = nextOpen ? "▲ 접기" : "▼ 보기";
+        arrowEl.className = "text-xs font-bold px-2.5 py-1 rounded-lg shrink-0 " +
+          (nextOpen ? "bg-blue-600 text-white" : "bg-blue-50 text-blue-700");
+        stopMeta.textContent = "노선 " + list.length + "개 · 누르면 도착시간 " + (nextOpen ? "접기" : "보기");
+      });
+
+      container.appendChild(headerBtn);
+      container.appendChild(listBox);
+    }
+
+    function updateUIHeaders() {
+      var headerEl = document.getElementById("headerTitle");
+      if (headerEl) headerEl.textContent = CONFIG.locationTitle + " 대중교통";
+      var subTitleEl = document.getElementById("subwaySectionTitle");
+      if (subTitleEl) subTitleEl.textContent = stripYeok(CONFIG.stationName) + "역 실시간 열차";
+      if (currentMode === "home") {
+        var badgeEl = document.getElementById("routeOriginBadge");
+        if (badgeEl) badgeEl.textContent = "출발: " + CONFIG.locationTitle;
+      }
+    }
+
+    function setAppMode(mode) {
+      currentMode = mode;
+      var homeArea = document.getElementById("homeModeArea");
+      var gpsArea = document.getElementById("gpsModeArea");
+      var tabHome = document.getElementById("tabHome");
+      var tabGps = document.getElementById("tabGps");
+      var badgeEl = document.getElementById("routeOriginBadge");
+
+      if (mode === "gps") {
+        if (homeArea) homeArea.classList.add("hidden");
+        if (gpsArea) gpsArea.classList.remove("hidden");
+        if (tabGps) tabGps.className = "py-2.5 rounded-xl text-xs font-bold bg-white text-emerald-700 shadow-sm transition";
+        if (tabHome) tabHome.className = "py-2.5 rounded-xl text-xs font-bold text-gray-600 hover:text-gray-900 transition";
+        if (badgeEl) {
+          badgeEl.className = "text-[11px] font-semibold text-emerald-700";
+          badgeEl.textContent = "출발: 현위치 확인 중...";
+        }
+        loadGpsArrivals();
+      } else {
+        if (gpsArea) gpsArea.classList.add("hidden");
+        if (homeArea) homeArea.classList.remove("hidden");
+        if (tabHome) tabHome.className = "py-2.5 rounded-xl text-xs font-bold bg-white text-blue-700 shadow-sm transition";
+        if (tabGps) tabGps.className = "py-2.5 rounded-xl text-xs font-bold text-gray-600 hover:text-gray-900 transition";
+        if (badgeEl) {
+          badgeEl.className = "text-[11px] font-semibold text-blue-600";
+          badgeEl.textContent = "출발: " + CONFIG.locationTitle;
+        }
+        loadFixedArrivals();
+      }
+    }
+
+    function openTransitRoute(provider) {
+      var destInput = document.getElementById("destInput");
+      var dest = destInput ? destInput.value.trim() : "";
+      if (!dest) {
+        alert("목적지를 먼저 입력해 주세요.");
+        if (destInput) destInput.focus();
+        return;
+      }
+
+      var origin = (currentMode === "gps" && lastGpsCoords)
+        ? { name: "현위치", lat: lastGpsCoords.lat, lon: lastGpsCoords.lon }
+        : { name: CONFIG.locationTitle, lat: HOME_FALLBACK_COORDS.lat, lon: HOME_FALLBACK_COORDS.lon };
+
+      var isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+      if (provider === "naver") {
+        var naverMobileUrl = "https://m.map.naver.com/directions/?start=" +
+          encodeURIComponent(origin.lon + "," + origin.lat + "," + origin.name) +
+          "&goal=" + encodeURIComponent(dest) +
+          "&mode=transit";
+
+        var naverPcUrl = "https://map.naver.com/p/directions/" +
+          encodeURIComponent(origin.lon + "," + origin.lat + "," + origin.name) + "/-/" +
+          encodeURIComponent(dest) + "/-/transit";
+
+        if (isMobile) {
+          window.location.href = naverMobileUrl;
+        } else {
+          window.open(naverPcUrl, "_blank", "noopener,noreferrer");
+        }
+        return;
+      }
+
+      if (provider === "kakao") {
+        var kakaoUrl = "https://map.kakao.com/link/search/" + encodeURIComponent(dest);
+
+        if (isMobile) {
+          window.location.href = kakaoUrl;
+        } else {
+          window.open(kakaoUrl, "_blank", "noopener,noreferrer");
+        }
+      }
+    }
+
+    function findArsByName(keyword, count) {
+      var url = "/api/seoulbus/stationinfo/getStationByName?serviceKey=" + encodeURIComponent(CONFIG.busKey) + "&stSrch=" + encodeURIComponent(keyword);
+      return fetch(url)
+        .then(function(res) { return res.text(); })
+        .then(function(xmlText) {
+          var xml = new DOMParser().parseFromString(xmlText, "text/xml");
+          var items = Array.from(xml.querySelectorAll("itemList"));
+          return items
+            .map(function(it) {
+              return {
+                name: it.querySelector("stNm") ? it.querySelector("stNm").textContent : keyword,
+                arsId: it.querySelector("arsId") ? it.querySelector("arsId").textContent : ""
+              };
+            })
+            .filter(function(x) { return x.arsId && x.arsId !== "0" && isGreater(x.arsId.length, 3); })
+            .slice(0, count);
+        })
+        .catch(function() { return []; });
+    }
+
+    function fetchSubway(stationName, targetId, prefix) {
+      var container = document.getElementById(targetId);
+      if (!container) return Promise.resolve();
+      showNotice(container, "지하철 실시간 정보를 불러오는 중...");
+      var cleanStation = stripYeok(stationName);
+      var url = "/api/subway/" + encodeURIComponent(CONFIG.subwayKey) + "/json/realtimeStationArrival/0/12/" + encodeURIComponent(cleanStation);
+      return fetch(url)
+        .then(function(res) { return res.text(); })
+        .then(function(text) {
+          var data = JSON.parse(text);
+          if (data.realtimeArrivalList && isGreater(data.realtimeArrivalList.length, 0)) {
+            var lineGroups = {};
+
+            data.realtimeArrivalList.forEach(function(item) {
+              var subId = item.subwayId || "0";
+              if (!lineGroups[subId]) {
+                lineGroups[subId] = {
+                  lineBadge: getLineName(subId),
+                  color: getLineColor(subId),
+                  stationTitle: cleanStation + "역",
+                  lanesMap: {}
+                };
+              }
+
+              var dirKey = pickDirectionKey(item);
+              var laneLabel = item.trainLineNm || item.updnLine || "방면";
+              if (!lineGroups[subId].lanesMap[dirKey]) {
+                lineGroups[subId].lanesMap[dirKey] = {
+                  label: laneLabel,
+                  trains: []
+                };
+              }
+
+              var sec = parseInt(item.barvlDt, 10) || 0;
+              lineGroups[subId].lanesMap[dirKey].trains.push({
+                seconds: sec,
+                msg: item.arvlMsg2 || "운행중",
+                sub: (item.arvlMsg3 ? item.arvlMsg3 : "운행중") + (item.arvlMsg2 ? " · " + item.arvlMsg2 : ""),
+                sortKey: sec > 0 ? sec : 999999
+              });
+            });
+
+            container.innerHTML = "";
+            var groupIdx = 0;
+            Object.keys(lineGroups).forEach(function(subId) {
+              var g = lineGroups[subId];
+              var lanes = Object.keys(g.lanesMap).map(function(k) {
+                var lane = g.lanesMap[k];
+                lane.trains.sort(function(a, b) { return a.sortKey - b.sortKey; });
+                return lane;
+              });
+
+              g.lanes = lanes;
+              container.appendChild(createSubway2ColCard(g, prefix, groupIdx));
+              groupIdx += 1;
+            });
+          } else {
+            var errMsg = data.message || (data.RESULT && data.RESULT.MESSAGE) || "현재 운행 중인 열차 정보가 없습니다.";
+            showError(container, "지하철 안내: " + errMsg);
+          }
+        })
+        .catch(function(e) {
+          showError(container, "지하철 조회 실패: " + e.message);
+        });
+    }
+
+    function fetchBusByArsWithLabel(arsId, targetId, customLabel, prefix) {
+      var container = document.getElementById(targetId);
+      if (!container) return Promise.resolve();
+      showNotice(container, "실시간 버스 정보를 불러오는 중...");
+      var cleanArs = arsId.replace("-", "").padStart(5, "0");
+      var url = "/api/seoulbus/stationinfo/getStationByUid?serviceKey=" + encodeURIComponent(CONFIG.busKey) + "&arsId=" + cleanArs;
+      return fetch(url)
+        .then(function(res) { return res.text(); })
+        .then(function(xmlText) {
+          var xml = new DOMParser().parseFromString(xmlText, "text/xml");
+          var headerCd = xml.querySelector("headerCd") ? xml.querySelector("headerCd").textContent : "";
+          var headerMsg = xml.querySelector("headerMsg") ? xml.querySelector("headerMsg").textContent : "";
+
+          if (headerCd && headerCd !== "0") {
+            showError(container, "버스 API 오류 (" + headerCd + "): " + headerMsg);
+            return;
+          }
+
+          var nodes = xml.querySelectorAll("itemList");
+          if (nodes.length === 0) {
+            showError(container, "정류장(" + cleanArs + ")에 현재 도착 예정인 버스가 없습니다.");
+            return;
+          }
+
+          var stNm = nodes[0].querySelector("stNm") ? nodes[0].querySelector("stNm").textContent : "정류장";
+          var stopLabel = customLabel || (stNm + " (" + cleanArs + ")");
+
+          var list = Array.from(nodes)
+            .filter(function(node) {
+              var name = node.querySelector("rtNm") ? node.querySelector("rtNm").textContent : "";
+              return name.indexOf("5503") === -1 && name.indexOf("평택") === -1;
+            })
+            .map(function(node) {
+              var rtNm = node.querySelector("rtNm") ? node.querySelector("rtNm").textContent : "버스";
+              var arrmsg1 = node.querySelector("arrmsg1") ? node.querySelector("arrmsg1").textContent : "정보 없음";
+              var arrmsg2 = node.querySelector("arrmsg2") ? node.querySelector("arrmsg2").textContent : "";
+              var traTime1 = parseInt(node.querySelector("traTime1") ? node.querySelector("traTime1").textContent : "0", 10) || 0;
+              var traTime2 = parseInt(node.querySelector("traTime2") ? node.querySelector("traTime2").textContent : "0", 10) || 0;
+              var adirection = node.querySelector("adirection") ? node.querySelector("adirection").textContent : "";
+              var routeType = node.querySelector("routeType") ? node.querySelector("routeType").textContent : "";
+              return {
+                badge: rtNm,
+                color: getBusColor(routeType, rtNm),
+                title: rtNm + "번 (" + adirection + " 방면)",
+                msg1: arrmsg1,
+                msg2: arrmsg2,
+                sec1: traTime1,
+                sec2: traTime2,
+                sortSec: traTime1 > 0 ? traTime1 : 99999
+              };
+            });
+
+          list.sort(function(a, b) { return a.sortSec - b.sortSec; });
+          renderCollapsibleBusStop(container, stopLabel, list, prefix, false);
+        })
+        .catch(function(e) {
+          showError(container, "버스 조회 실패: " + e.message);
+        });
+    }
+
+    function loadFixedArrivals() {
+      allItems = [];
+
+      var p1 = (!CONFIG.arsId1 || !CONFIG.arsId2)
+        ? findArsByName("한신청구아파트", 2).then(function(hs) {
+            if (hs[0]) { CONFIG.arsId1 = hs[0].arsId; localStorage.setItem("hc_ars1", CONFIG.arsId1); }
+            if (hs[1]) { CONFIG.arsId2 = hs[1].arsId; localStorage.setItem("hc_ars2", CONFIG.arsId2); }
+          })
+        : Promise.resolve();
+
+      var p2 = (!CONFIG.arsId3)
+        ? findArsByName("월촌중학교", 1).then(function(wc) {
+            if (wc[0]) { CONFIG.arsId3 = wc[0].arsId; localStorage.setItem("hc_ars3", CONFIG.arsId3); }
+          })
+        : Promise.resolve();
+
+      Promise.all([p1, p2]).then(function() {
+        var tasks = [fetchSubway(CONFIG.stationName, "subwayList", "fixed-sub")];
+        var stops = [
+          { id: CONFIG.arsId1, list: "busList1", prefix: "fixed-b1", name: "한신청구아파트" },
+          { id: CONFIG.arsId2, list: "busList2", prefix: "fixed-b2", name: "한신청구아파트" },
+          { id: CONFIG.arsId3, list: "busList3", prefix: "fixed-b3", name: "월촌중학교" }
+        ];
+
+        stops.forEach(function(s) {
+          var box = document.getElementById(s.list);
+          if (s.id) {
+            tasks.push(fetchBusByArsWithLabel(s.id, s.list, null, s.prefix));
+          } else if (box) {
+            showError(box, s.name + " 정류장 번호를 찾지 못했습니다. 우측 상단 [설정]에서 검색해 주세요.");
+          }
+        });
+
+        Promise.all(tasks).then(function() {
+          startCountdown();
+        });
+      });
+    }
+
+    function loadGpsArrivals() {
+      var resultArea = document.getElementById("gpsResultArea");
+      var badgeEl = document.getElementById("routeOriginBadge");
+
+      if (!navigator.geolocation) {
+        showError(resultArea, "이 브라우저에서는 GPS 위치 기능을 지원하지 않습니다.");
+        return;
+      }
+
+      allItems = [];
+      showNotice(resultArea, "GPS 좌표를 받아 주변 지하철역과 정류장을 찾는 중...");
+
+      navigator.geolocation.getCurrentPosition(function(pos) {
+        var lat = pos.coords.latitude;
+        var lon = pos.coords.longitude;
+        lastGpsCoords = { lat: lat, lon: lon };
+
+        var posUrl = "/api/seoulbus/stationinfo/getStationByPos?serviceKey=" + encodeURIComponent(CONFIG.busKey) + "&tmX=" + lon + "&tmY=" + lat + "&radius=300";
+        fetch(posUrl)
+          .then(function(res) { return res.text(); })
+          .then(function(xmlText) {
+            var xml = new DOMParser().parseFromString(xmlText, "text/xml");
+            var stops = Array.from(xml.querySelectorAll("itemList"))
+              .filter(function(item) { return item.querySelector("arsId") && item.querySelector("arsId").textContent !== "0"; })
+              .slice(0, 3);
+
+            resultArea.innerHTML = "";
+            var nearestSub = findNearestSubway(lat, lon);
+            var gpsTasks = [];
+
+            if (nearestSub && isLessOrEqual(nearestSub.dist, 1200)) {
+              var subSec = document.createElement("section");
+              subSec.className = "space-y-2.5";
+
+              var subHeading = document.createElement("h2");
+              subHeading.className = "text-sm font-bold text-gray-800 px-1";
+              subHeading.textContent = "🚇 " + stripYeok(nearestSub.name) + "역 실시간 열차 (약 " + Math.round(nearestSub.dist) + "m)";
+
+              var subList = document.createElement("div");
+              subList.id = "gpsSubwayList";
+              subList.className = "space-y-2.5";
+
+              subSec.appendChild(subHeading);
+              subSec.appendChild(subList);
+              resultArea.appendChild(subSec);
+
+              gpsTasks.push(fetchSubway(nearestSub.name, "gpsSubwayList", "gps-sub"));
+            }
+
+            if (stops.length === 0) {
+              if (badgeEl) badgeEl.textContent = "출발: 현위치 (" + lat.toFixed(4) + ", " + lon.toFixed(4) + ")";
+              if (!resultArea.hasChildNodes()) {
+                showNotice(resultArea, "현재 위치 반경 300m 이내에 등록된 버스정류장이 없습니다.");
+              }
+            } else {
+              var firstStopName = stops[0].querySelector("stationNm") ? stops[0].querySelector("stationNm").textContent : "현위치";
+              if (badgeEl) badgeEl.textContent = "출발: " + firstStopName + " 부근";
+
+              stops.forEach(function(st, idx) {
+                var ars = st.querySelector("arsId").textContent.replace("-", "").padStart(5, "0");
+                var nm = st.querySelector("stationNm").textContent;
+                var dist = st.querySelector("dist") ? st.querySelector("dist").textContent : "";
+
+                var busSec = document.createElement("section");
+                busSec.className = "space-y-2";
+
+                var busList = document.createElement("div");
+                busList.id = "gpsBusList-" + idx;
+                busList.className = "space-y-2.5";
+
+                busSec.appendChild(busList);
+                resultArea.appendChild(busSec);
+
+                gpsTasks.push(fetchBusByArsWithLabel(ars, "gpsBusList-" + idx, nm + " (" + ars + ") · 약 " + dist + "m", "gps-b" + idx));
+              });
+            }
+
+            Promise.all(gpsTasks).then(function() {
+              startCountdown();
+            });
+          })
+          .catch(function(e) {
+            showError(resultArea, "주변 정류장 조회 오류: " + e.message);
+          });
+      }, function(err) {
+        if (badgeEl) badgeEl.textContent = "출발: 위치 확인 실패";
+        showError(resultArea, "GPS 오류: " + err.message);
+      }, { enableHighAccuracy: true, timeout: 10000 });
+    }
+
+    function findNearestSubway(lat, lon) {
+      var best = null;
+      NEARBY_SUBWAYS.forEach(function(st) {
+        var d = getDistanceMeters(lat, lon, st.lat, st.lon);
+        if (!best || isLessOrEqual(d, best.dist)) best = { name: st.name, dist: d };
+      });
+      return best;
+    }
+
+    function getDistanceMeters(lat1, lon1, lat2, lon2) {
+      var R = 6371000;
+      var dLat = (lat2 - lat1) * Math.PI / 180;
+      var dLon = (lon2 - lon1) * Math.PI / 180;
+      var a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+              Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+              Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function getBusColor(routeType, rtNm) {
+      if (routeType === "1" || routeType === "6" || rtNm.indexOf("600") === 0) return "bg-amber-700";
+      if (routeType === "3") return "bg-blue-600";
+      if (routeType === "4") return "bg-green-600";
+      if (routeType === "5") return "bg-yellow-500";
+      return isGreater(rtNm.length, 3) ? "bg-green-600" : "bg-blue-600";
+    }
+
+    function getLineName(id) {
+      var map = { "1001": "1호선", "1002": "2호선", "1003": "3호선", "1004": "4호선", "1005": "5호선", "1006": "6호선", "1007": "7호선", "1008": "8호선", "1009": "9호선" };
+      return map[id] || "지하철";
+    }
+
+    function getLineColor(id) {
+      var map = { "1001": "bg-blue-800", "1002": "bg-emerald-600", "1003": "bg-orange-500", "1004": "bg-sky-500", "1005": "bg-purple-600", "1006": "bg-amber-700", "1007": "bg-green-700", "1008": "bg-pink-600", "1009": "bg-amber-500" };
+      return map[id] || "bg-gray-700";
+    }
+
+    function startCountdown() {
+      if (timer) clearInterval(timer);
+      timer = setInterval(function() {
+        allItems.forEach(function(item) {
+          if (isGreater(item.seconds, 0)) {
+            item.seconds -= 1;
+            var el = document.getElementById("time-" + item.id);
+            if (el) {
+              el.textContent = formatSec(item.seconds);
+              if (isLessOrEqual(item.seconds, 90)) el.className = "text-xs font-extrabold truncate text-red-600";
+            }
+          }
+        });
+      }, 1000);
+    }
+
+    document.getElementById("btnOpenSettings").addEventListener("click", function() {
+      document.getElementById("locationTitleInput").value = CONFIG.locationTitle;
+      document.getElementById("stationInput").value = CONFIG.stationName;
+      document.getElementById("arsId1Input").value = CONFIG.arsId1;
+      document.getElementById("arsId2Input").value = CONFIG.arsId2;
+      document.getElementById("arsId3Input").value = CONFIG.arsId3;
+      document.getElementById("subwayKeyInput").value = CONFIG.subwayKey;
+      document.getElementById("busKeyInput").value = CONFIG.busKey;
+      var modal = document.getElementById("settingsModal");
+      modal.classList.remove("hidden");
+      modal.classList.add("flex");
+    });
+
+    document.getElementById("btnCloseSettings").addEventListener("click", function() {
+      var modal = document.getElementById("settingsModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+    });
+
+    document.getElementById("btnSaveSettings").addEventListener("click", function() {
+      CONFIG.locationTitle = document.getElementById("locationTitleInput").value.trim() || "한신청구아파트";
+      CONFIG.stationName = stripYeok(document.getElementById("stationInput").value);
+      CONFIG.arsId1 = document.getElementById("arsId1Input").value.trim().replace("-", "");
+      CONFIG.arsId2 = document.getElementById("arsId2Input").value.trim().replace("-", "");
+      CONFIG.arsId3 = document.getElementById("arsId3Input").value.trim().replace("-", "");
+      CONFIG.subwayKey = document.getElementById("subwayKeyInput").value.trim() || DEFAULT_SUBWAY_KEY;
+      CONFIG.busKey = document.getElementById("busKeyInput").value.trim() || DEFAULT_BUS_KEY;
+
+      localStorage.setItem("hc_title", CONFIG.locationTitle);
+      localStorage.setItem("hc_station", CONFIG.stationName);
+      localStorage.setItem("hc_ars1", CONFIG.arsId1);
+      localStorage.setItem("hc_ars2", CONFIG.arsId2);
+      localStorage.setItem("hc_ars3", CONFIG.arsId3);
+      localStorage.setItem("hc_subKey", CONFIG.subwayKey);
+      localStorage.setItem("hc_busKey", CONFIG.busKey);
+
+      var modal = document.getElementById("settingsModal");
+      modal.classList.add("hidden");
+      modal.classList.remove("flex");
+      updateUIHeaders();
+      loadFixedArrivals();
+    });
+
+    document.getElementById("btnSearchSttn").addEventListener("click", function() {
+      var kw = document.getElementById("sttnSearchInput").value.trim();
+      var box = document.getElementById("sttnSearchResults");
+      if (!kw) return;
+      box.textContent = "검색 중...";
+      findArsByName(kw, 8).then(function(list) {
+        box.innerHTML = "";
+        if (list.length === 0) {
+          box.textContent = "검색 결과가 없습니다.";
+          return;
+        }
+        list.forEach(function(it) {
+          var row = document.createElement("div");
+          row.className = "py-1.5 border-b border-gray-200 space-y-1";
+
+          var label = document.createElement("div");
+          label.textContent = it.name + " (" + it.arsId + ")";
+          row.appendChild(label);
+
+          var btnWrap = document.createElement("div");
+          btnWrap.className = "flex gap-1";
+
+          [1, 2, 3].forEach(function(num) {
+            var btn = document.createElement("button");
+            btn.type = "button";
+            btn.textContent = num + "번에 넣기";
+            btn.className = num === 3 ? "px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded" : "px-2 py-0.5 bg-blue-100 text-blue-700 rounded";
+            btn.addEventListener("click", function() {
+              document.getElementById("arsId" + num + "Input").value = it.arsId;
+            });
+            btnWrap.appendChild(btn);
+          });
+
+          row.appendChild(btnWrap);
+          box.appendChild(row);
+        });
+      });
+    });
+
+    document.getElementById("tabHome").addEventListener("click", function() {
+      setAppMode("home");
+    });
+    document.getElementById("tabGps").addEventListener("click", function() {
+      setAppMode("gps");
+    });
+    document.getElementById("btnRefresh").addEventListener("click", function() {
+      if (currentMode === "gps") {
+        loadGpsArrivals();
+      } else {
+        loadFixedArrivals();
+      }
+    });
+    document.getElementById("btnNaverRoute").addEventListener("click", function() {
+      openTransitRoute("naver");
+    });
+    document.getElementById("btnKakaoRoute").addEventListener("click", function() {
+      openTransitRoute("kakao");
+    });
+
+    updateUIHeaders();
+    setAppMode("home");
+  </script>
+</body>
+</html>
