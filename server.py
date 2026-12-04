@@ -1,5 +1,6 @@
 import http.server
 import os
+import re
 import socketserver
 import urllib.parse
 import urllib.request
@@ -14,18 +15,52 @@ def append_key_if_missing(url: str, key: str, param_name: str = "serviceKey") ->
         return url
     parsed = urllib.parse.urlparse(url)
     query_pairs = urllib.parse.parse_qsl(parsed.query, keep_blank_values=True)
-    has_key = any(k.lower() == param_name.lower() for k, _ in query_pairs)
+    has_key = any(k.lower() == param_name.lower() and v.strip() != "" for k, v in query_pairs)
     if has_key:
         return url
-    query_pairs.append((param_name, key))
-    new_query = urllib.parse.urlencode(query_pairs)
+    # 빈 serviceKey가 있으면 값만 채우고, 없으면 새로 추가
+    updated_pairs = []
+    replaced = False
+    for k, v in query_pairs:
+        if k.lower() == param_name.lower() and v.strip() == "":
+            updated_pairs.append((k, key))
+            replaced = True
+        else:
+            updated_pairs.append((k, v))
+    if not replaced:
+        updated_pairs.append((param_name, key))
+    new_query = urllib.parse.urlencode(updated_pairs)
     return urllib.parse.urlunparse(parsed._replace(query=new_query))
+
+
+def inject_subway_key(path: str, key: str) -> str:
+    if not key:
+        return path
+    parsed = urllib.parse.urlparse(path)
+    clean_path = parsed.path
+
+    # 예: /api/subway//xml/realtimeStationArrival/... 또는 /api/subway/sample/xml/...
+    # /api/subway/<key>/<type>/<service>/... 형태에서 <key>가 비었거나 'sample'일 때 교체
+    match = re.match(r"^(/api/subway/)([^/]*)(/(?:xml|json)/.+)$", clean_path)
+    if match:
+        prefix, current_key, rest = match.groups()
+        if not current_key.strip() or current_key.strip().lower() in {"sample", "open", "null", "undefined"}:
+            clean_path = f"{prefix}{urllib.parse.quote(key)}{rest}"
+    else:
+        # 예: /api/subway/xml/realtimeStationArrival/... 처럼 키 세그먼트 자체가 없는 경우
+        match_no_key = re.match(r"^(/api/subway)(/(?:xml|json)/.+)$", clean_path)
+        if match_no_key:
+            prefix, rest = match_no_key.groups()
+            clean_path = f"{prefix}/{urllib.parse.quote(key)}{rest}"
+
+    return urllib.parse.urlunparse(parsed._replace(path=clean_path))
 
 
 class TransitProxyHandler(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.startswith("/api/subway/"):
-            target_url = "http://swopenapi.seoul.go.kr" + self.path
+            subway_path = inject_subway_key(self.path, SUBWAY_API_KEY)
+            target_url = "http://swopenapi.seoul.go.kr" + subway_path
             self.proxy_request(target_url)
         elif self.path.startswith("/api/seoulbus/"):
             sub_path = self.path.replace("/api/seoulbus/", "", 1)
